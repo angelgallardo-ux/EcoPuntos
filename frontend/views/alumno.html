@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi panel | EcoPuntos</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/alumno"><img src="/img/logo.svg" alt="">EcoPuntos</a>
+  <div class="user">
+    <span class="chip"><b id="pointsChip">0</b> pts</span>
+    <span class="name" id="userName"></span>
+    <button class="btn btn-ghost btn-sm" id="logoutBtn">Cerrar sesión</button>
+  </div>
+</header>
+<div class="app">
+  <nav class="nav" aria-label="Secciones">
+    <a href="#resumen" data-section="resumen"><span class="ico">🌱</span>Resumen</a>
+    <a href="#tienda" data-section="tienda"><span class="ico">🎁</span>Tienda</a>
+    <a href="#canjes" data-section="canjes"><span class="ico">🎟️</span>Mis canjes</a>
+    <a href="#historial" data-section="historial"><span class="ico">📈</span>Historial</a>
+    <a href="#grupo" data-section="grupo"><span class="ico">👥</span>Mi grupo</a>
+    <a href="#rankings" data-section="rankings"><span class="ico">🏆</span>Rankings</a>
+  </nav>
+  <main id="view"></main>
+</div>
+<script src="/js/ui.js"></script>
+<script src="/js/ranking.js"></script>
+<script src="/js/student.js"></script>
+</body>
+</html>

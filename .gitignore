@@ -1,0 +1,4 @@
+node_modules
+.env
+frontend/public/uploads/*
+!frontend/public/uploads/.gitkeep

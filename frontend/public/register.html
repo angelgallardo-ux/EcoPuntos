@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crear cuenta | EcoPuntos</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/styles.css">
+</head>
+<body class="auth">
+<div class="auth-card" style="max-width:640px">
+  <a class="brand" href="/"><img src="/img/logo.svg" alt="">EcoPuntos</a>
+  <h2>Crea tu cuenta</h2>
+  <p class="muted">¿Qué tipo de cuenta necesitas?</p>
+  <div class="role-pick" role="group" aria-label="Tipo de cuenta">
+    <button type="button" data-role="student" aria-pressed="true"><strong>Alumno</strong><span>Suma puntos y canjea recompensas.</span></button>
+    <button type="button" data-role="teacher" aria-pressed="false"><strong>Maestro</strong><span>Administra grupos y asigna puntos.</span></button>
+  </div>
+  <div id="notice"></div>
+
+  <form id="studentForm" novalidate>
+    <div class="form-grid">
+      <div class="field full"><label for="s-name">Nombre completo</label><input class="input" id="s-name" name="fullName" autocomplete="name" required><span class="error-text" data-error="fullName"></span></div>
+      <div class="field full"><label for="s-email">Correo institucional</label><input class="input" id="s-email" name="email" type="email" autocomplete="email" placeholder="nombre@cbta197.net" required><span class="error-text" data-error="email"></span></div>
+      <div class="field"><label for="s-group">Grupo escolar</label><input class="input" id="s-group" name="schoolGroup" placeholder="Ej. 4A" maxlength="20" required><span class="error-text" data-error="schoolGroup"></span></div>
+      <div class="field"><label for="s-control">Número de control</label><input class="input" id="s-control" name="controlNumber" maxlength="20" required><span class="error-text" data-error="controlNumber"></span></div>
+      <div class="field"><label for="s-pass">Contraseña</label><input class="input" id="s-pass" name="password" type="password" autocomplete="new-password" required><span class="hint">Mínimo 8 caracteres, con letras y números.</span><span class="error-text" data-error="password"></span></div>
+      <div class="field"><label for="s-pass2">Confirmar contraseña</label><input class="input" id="s-pass2" name="confirmPassword" type="password" autocomplete="new-password" required><span class="error-text" data-error="confirmPassword"></span></div>
+    </div>
+    <button class="btn btn-primary btn-block" type="submit">Crear cuenta de alumno</button>
+  </form>
+
+  <form id="teacherForm" novalidate hidden>
+    <div class="form-grid">
+      <div class="field full"><label for="t-name">Nombre completo</label><input class="input" id="t-name" name="fullName" autocomplete="name" required><span class="error-text" data-error="fullName"></span></div>
+      <div class="field full"><label for="t-email">Correo institucional</label><input class="input" id="t-email" name="email" type="email" autocomplete="email" placeholder="nombre@cbta197.net" required><span class="error-text" data-error="email"></span></div>
+      <div class="field full"><label for="t-area">Área de trabajo</label><input class="input" id="t-area" name="workArea" placeholder="Ej. Ciencias, Orientación, Dirección" maxlength="100" required><span class="error-text" data-error="workArea"></span></div>
+      <div class="field"><label for="t-pass">Contraseña</label><input class="input" id="t-pass" name="password" type="password" autocomplete="new-password" required><span class="hint">Mínimo 8 caracteres, con letras y números.</span><span class="error-text" data-error="password"></span></div>
+      <div class="field"><label for="t-pass2">Confirmar contraseña</label><input class="input" id="t-pass2" name="confirmPassword" type="password" autocomplete="new-password" required><span class="error-text" data-error="confirmPassword"></span></div>
+      <div class="field full"><label for="t-code">Código de autorización para maestros</label><input class="input" id="t-code" name="authCode" type="password" autocomplete="off" required><span class="hint">Te lo proporciona la dirección. Se valida en el servidor.</span><span class="error-text" data-error="authCode"></span></div>
+    </div>
+    <button class="btn btn-primary btn-block" type="submit">Crear cuenta de maestro</button>
+  </form>
+  <p class="center small muted mt">¿Ya tienes cuenta? <a href="/login.html">Inicia sesión</a></p>
+</div>
+<script src="/js/ui.js"></script>
+<script src="/js/auth.js"></script>
+</body>
+</html>
