@@ -74,7 +74,13 @@ async function markDelivered(id, teacherId) {
   return r.affectedRows === 1;
 }
 
-const markCancelled = (conn, id) => conn.query(`UPDATE redemptions SET status = 'cancelado' WHERE id = ?`, [id]);
+// Solo cambia si sigue pendiente: es la última barrera contra una devolución de puntos duplicada.
+const markCancelled = (conn, id) => conn.query(`UPDATE redemptions SET status = 'cancelado' WHERE id = ? AND status = 'pendiente'`, [id]);
+
+async function lockOwnedById(id, studentId, conn) {
+  const [rows] = await conn.query('SELECT * FROM redemptions WHERE id = ? AND student_id = ? FOR UPDATE', [id, studentId]);
+  return rows[0] || null;
+}
 
 async function lockPendingByReward(conn, rewardId) {
   const [rows] = await conn.query(`SELECT * FROM redemptions WHERE reward_id = ? AND status = 'pendiente' FOR UPDATE`, [rewardId]);
@@ -89,5 +95,5 @@ async function countByReward(conn, rewardId) {
   return n;
 }
 
-module.exports = { lockPendingByReward, lockPendingByStudent, countByReward, create, codeExists, findByRequest, findFullById, findFullByCode, lockById, listByStudent, search,
+module.exports = { lockPendingByReward, lockPendingByStudent, countByReward, create, codeExists, findByRequest, findFullById, findFullByCode, lockById, lockOwnedById, listByStudent, search,
   markDelivered, markCancelled };

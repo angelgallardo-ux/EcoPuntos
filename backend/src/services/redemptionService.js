@@ -79,7 +79,8 @@ async function deliver(teacherId, redemptionId) {
  * la eliminación de recompensas y la eliminación de cuentas.
  */
 async function cancelInTx(conn, r, reason) {
-  await redemptionModel.markCancelled(conn, r.id);
+  const [marked] = await redemptionModel.markCancelled(conn, r.id);
+  if (marked.affectedRows !== 1) throw new HttpError(409, 'Este canje ya no está pendiente.');   // nada se reembolsa dos veces
   // El reembolso devuelve puntos disponibles, pero no cambia los puntos acumulados (ranking).
   await conn.query('UPDATE students SET points_balance = points_balance + ? WHERE user_id = ?', [r.points_spent, r.student_id]);
   await rewardModel.putBackOne(conn, r.reward_id);
@@ -100,4 +101,19 @@ async function cancel(redemptionId) {
   });
 }
 
-module.exports = { redeem, findByCode, deliver, cancel, cancelInTx };
+/** El alumno cancela SU PROPIO canje pendiente: devuelve puntos y existencia en una sola transacción. */
+async function cancelOwn(studentId, redemptionId) {
+  const id = v.int(redemptionId, 'El canje', 1, 2147483647);
+  return withTransaction(async (conn) => {
+    // Bloqueo de la fila + filtro por alumno: una petición repetida espera y luego ve el canje ya cancelado.
+    const r = await redemptionModel.lockOwnedById(id, studentId, conn);
+    if (!r) throw new HttpError(404, 'No se encontró ese canje entre tus canjes.');   // también si es de otro alumno
+    if (r.status !== 'pendiente') {
+      throw new HttpError(409, r.status === 'entregado' ? 'Este canje ya fue entregado y no puede cancelarse.' : 'Este canje ya estaba cancelado.');
+    }
+    await cancelInTx(conn, r, `Canje cancelado por el alumno (${r.code})`);
+    return redemptionModel.findFullById(id, conn);
+  });
+}
+
+module.exports = { redeem, findByCode, deliver, cancel, cancelOwn, cancelInTx };

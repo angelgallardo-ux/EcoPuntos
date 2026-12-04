@@ -67,9 +67,22 @@
         <div class="field"><label for="g-max">Capacidad máxima de integrantes</label><input class="input" id="g-max" name="maxMembers" type="number" min="1" max="100" value="${group ? group.max_members : 30}" required>
         ${group ? '<span class="hint">Si la reduces por debajo de los integrantes actuales, nadie es expulsado: solo se bloquean nuevos ingresos.</span>' : ''}</div>
         <div class="alert" id="gErr" hidden></div>
-        <div class="actions"><button type="button" class="btn btn-ghost" data-cancel>Cancelar</button><button class="btn btn-primary" type="submit">${group ? 'Guardar cambios' : 'Crear grupo'}</button></div>
+        <div class="actions"${group ? ' style="justify-content:space-between"' : ''}>
+          ${group ? '<button type="button" class="btn btn-danger" data-delete>Eliminar grupo</button>' : ''}
+          <div class="row" style="gap:.6rem"><button type="button" class="btn btn-ghost" data-cancel>Cancelar</button><button class="btn btn-primary" type="submit">${group ? 'Guardar cambios' : 'Crear grupo'}</button></div></div>
       </form>`);
     m.el.querySelector('[data-cancel]').onclick = m.close;
+    const delBtn = m.el.querySelector('[data-delete]');
+    if (delBtn) delBtn.addEventListener('click', async () => {
+      const n = group.members_count;
+      const ok = await confirmDialog(`Esta acción es irreversible. El grupo "${group.name}" se eliminará permanentemente y ${n === 1 ? 'su integrante será expulsado' : `sus ${n} integrantes serán expulsados`} automáticamente. Los alumnos no perderán sus cuentas ni sus puntos individuales. Una vez eliminado, el grupo dejará de aparecer en los rankings y en tus listas.`,
+        { title: '¿Eliminar grupo?', okText: 'Eliminar grupo', cancelText: 'Cancelar', danger: true });
+      if (!ok) return;
+      try {
+        const r = await api(`/teacher/groups/${group.id}`, { method: 'DELETE' });
+        m.close(); toast(r.message); reload();
+      } catch (err) { const box = $('#gErr', m.el); box.textContent = err.message; box.hidden = false; }
+    });
     m.el.querySelector('#gForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const f = e.target; const body = { name: f.elements.name.value, description: f.elements.description.value, maxMembers: Number(f.elements.maxMembers.value) };

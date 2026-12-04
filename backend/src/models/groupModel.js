@@ -112,5 +112,16 @@ async function memberNames(groupId) {
   return rows;
 }
 
-module.exports = { listByTeacher, getOwned, inviteCodeExists, nameTaken, create, update, setInviteCode, members,
+/** Bloquea la fila del grupo (mismo orden de bloqueo que unirse a un grupo) solo si es del maestro. */
+async function lockOwned(conn, groupId, teacherId) {
+  const [rows] = await conn.query('SELECT id, name FROM grupos WHERE id = ? AND teacher_id = ? FOR UPDATE', [groupId, teacherId]);
+  return rows[0] || null;
+}
+const removeAllMembers = (conn, groupId) => conn.query('DELETE FROM group_members WHERE group_id = ?', [groupId]);
+async function deleteOwned(conn, groupId, teacherId) {
+  const [r] = await conn.query('DELETE FROM grupos WHERE id = ? AND teacher_id = ?', [groupId, teacherId]);
+  return r.affectedRows === 1;
+}
+
+module.exports = { lockOwned, removeAllMembers, deleteOwned, listByTeacher, getOwned, inviteCodeExists, nameTaken, create, update, setInviteCode, members,
   isMember, removeMember, membershipOfStudent, lockByInviteCode, countMembers, addMember, groupOfStudent, memberNames };

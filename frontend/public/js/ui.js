@@ -62,10 +62,10 @@ function modal(html, { wide = false } = {}) {
   return { el: back.firstElementChild, close };
 }
 
-function confirmDialog(message, { title = '¿Confirmas esta acción?', okText = 'Confirmar', danger = false } = {}) {
+function confirmDialog(message, { title = '¿Confirmas esta acción?', okText = 'Confirmar', cancelText = 'Cancelar', danger = false } = {}) {
   return new Promise((resolve) => {
     const m = modal(`<h2>${esc(title)}</h2><p>${esc(message)}</p>
-      <div class="actions"><button class="btn btn-ghost" data-no>Cancelar</button>
+      <div class="actions"><button class="btn btn-ghost" data-no>${esc(cancelText)}</button>
       <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" data-yes>${esc(okText)}</button></div>`);
     m.el.querySelector('[data-yes]').focus();
     m.el.querySelector('[data-yes]').onclick = () => { m.close(); resolve(true); };

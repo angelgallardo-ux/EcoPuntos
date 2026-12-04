@@ -35,6 +35,11 @@ exports.redemptions = asyncHandler(async (req, res) => {
   res.json(v.paged(rows, total, p));
 });
 
+exports.cancelRedemption = asyncHandler(async (req, res) => {
+  const r = await redemptionService.cancelOwn(req.user.id, req.params.id);
+  res.json({ message: `Canje cancelado. Se devolvieron ${r.points_spent} puntos a tu cuenta.`, redemption: r });
+});
+
 exports.pointsHistory = asyncHandler(async (req, res) => {
   const p = v.pageParams(req.query);
   const { rows, total } = await pointsModel.studentHistory(req.user.id, p.size, p.offset);

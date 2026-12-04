@@ -24,6 +24,11 @@ exports.getGroup = asyncHandler(async (req, res) => {
 exports.updateGroup = asyncHandler(async (req, res) =>
   res.json(await groupService.update(req.user.id, req.params.id, req.body)));
 
+exports.deleteGroup = asyncHandler(async (req, res) => {
+  const r = await groupService.remove(req.user.id, req.params.id);
+  res.json({ message: `Grupo "${r.name}" eliminado. ${r.expelled} alumno(s) quedaron sin grupo y conservan sus cuentas y puntos.`, ...r });
+});
+
 exports.regenerateCode = asyncHandler(async (req, res) =>
   res.json(await groupService.regenerateCode(req.user.id, req.params.id)));
 

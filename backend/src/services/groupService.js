@@ -73,6 +73,25 @@ async function removeMember(teacherId, groupId, studentId) {
   if (!removed) throw new HttpError(404, 'Ese alumno no pertenece al grupo.');
 }
 
+/**
+ * Elimina un grupo completo. Los alumnos solo se desvinculan: sus cuentas, puntos e historiales no se tocan.
+ * Los movimientos de puntos que mencionaban al grupo se conservan (point_transactions.group_id pasa a NULL por la FK).
+ */
+async function remove(teacherId, groupId) {
+  const gid = v.int(groupId, 'El grupo', 1, 2147483647);
+  return withTransaction(async (conn) => {
+    // Misma respuesta si no existe o es de otro maestro: no se revela la existencia de grupos ajenos.
+    const group = await groupModel.lockOwned(conn, gid, teacherId);
+    if (!group) throw new HttpError(404, 'No se encontró ese grupo entre tus grupos.');
+    const expelled = await groupModel.countMembers(group.id, conn);
+    await groupModel.removeAllMembers(conn, group.id);
+    if (!(await groupModel.deleteOwned(conn, group.id, teacherId))) {
+      throw new HttpError(409, 'No se pudo eliminar el grupo. Inténtalo de nuevo.');
+    }
+    return { name: group.name, expelled };
+  });
+}
+
 async function join(studentId, rawCode) {
   const code = typeof rawCode === 'string' ? rawCode.trim().toUpperCase() : '';
   if (!/^[A-Z0-9]{8}$/.test(code)) throw new HttpError(400, 'El código de invitación debe tener 8 caracteres.');
@@ -103,4 +122,4 @@ async function membersOf(teacherId, groupId, params) {
   return { group, rows, total };
 }
 
-module.exports = { create, update, regenerateCode, removeMember, join, myGroup, membersOf, ownedOr404 };
+module.exports = { create, update, regenerateCode, removeMember, remove, join, myGroup, membersOf, ownedOr404 };

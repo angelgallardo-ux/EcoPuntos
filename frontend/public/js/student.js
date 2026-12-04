@@ -83,7 +83,7 @@
   }
 
   /* ---------- Tablas paginadas simples ---------- */
-  async function pagedTable(heading, sub, endpoint, head, rowFn, emptyTitle, emptyText) {
+  async function pagedTable(heading, sub, endpoint, head, rowFn, emptyTitle, emptyText, after) {
     view.innerHTML = `${title(heading, sub)}<div id="tb">${loadingHtml}</div><div class="pager" id="tbPager"></div>`;
     async function load(page = 1) {
       try {
@@ -91,6 +91,7 @@
         if (!data.items.length) { $('#tb').innerHTML = emptyState(emptyTitle, emptyText); $('#tbPager').innerHTML = ''; return; }
         $('#tb').innerHTML = `<div class="table-wrap"><table><thead><tr>${head}</tr></thead><tbody>${data.items.map(rowFn).join('')}</tbody></table></div>`;
         pager($('#tbPager'), data, load);
+        if (after) after($('#tb'), () => load(page));
       } catch (e) { $('#tb').innerHTML = errorHtml(e); }
     }
     await load();
@@ -99,8 +100,19 @@
   const renderCanjes = () => pagedTable('Mis canjes', 'Presenta el código en dirección para recoger tu recompensa.', '/student/redemptions',
     '<th>Recompensa</th><th>Fecha</th><th class="num">Puntos</th><th>Código</th><th>Estado</th>',
     (r) => `<tr><td>${esc(r.reward_name)}</td><td>${fmtDate(r.created_at)}</td><td class="num"><span class="pts">${fmtNum(r.points_spent)}</span></td>
-      <td><span class="code-inline">${esc(r.code)}</span></td><td>${statusBadge(r.status)}${r.status === 'entregado' ? `<div class="small muted">${fmtDate(r.delivered_at)}</div>` : ''}</td></tr>`,
-    'Aún no has canjeado recompensas', 'Visita la tienda cuando tengas puntos disponibles.');
+      <td><span class="code-inline">${esc(r.code)}</span></td><td>${statusBadge(r.status)}${r.status === 'entregado' ? `<div class="small muted">${fmtDate(r.delivered_at)}</div>` : ''}
+      ${r.status === 'pendiente' ? `<div><button class="btn btn-sm btn-ghost" data-cancel="${r.id}" data-code="${esc(r.code)}" data-reward="${esc(r.reward_name)}" data-points="${r.points_spent}">Cancelar canje</button></div>` : ''}</td></tr>`,
+    'Aún no has canjeado recompensas', 'Visita la tienda cuando tengas puntos disponibles.',
+    (scope, reloadTable) => $$('[data-cancel]', scope).forEach((b) => b.addEventListener('click', async () => {
+      const ok = await confirmDialog(`Se cancelará el canje ${b.dataset.code} de "${b.dataset.reward}". Los ${fmtNum(b.dataset.points)} puntos que usaste volverán a tu cuenta. Esta acción no se puede deshacer desde aquí.`,
+        { title: 'Cancelar canje', okText: 'Confirmar cancelación', cancelText: 'Volver', danger: true });
+      if (!ok) return;
+      try {
+        const r = await api(`/student/redemptions/${b.dataset.cancel}/cancel`, { method: 'PATCH' });
+        toast(r.message); refreshPoints();
+      } catch (e) { toastError(e); }
+      reloadTable();   // en ambos casos se muestra el estado real del canje
+    })));
 
   const typeLabel = { asignacion: 'Puntos recibidos', resta: 'Puntos restados', canje: 'Canje', reembolso: 'Reembolso' };
   const renderHistorial = () => pagedTable('Historial de puntos', 'Todos los movimientos de tu saldo.', '/student/points-history',
