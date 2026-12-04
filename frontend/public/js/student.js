@@ -5,6 +5,7 @@
   let myId = me.id;
   $('#userName').textContent = me.full_name;
   $('#logoutBtn').addEventListener('click', logout);
+  $('#deleteAccountBtn').addEventListener('click', () => startDeleteAccount('alumno'));
   const setPoints = (n) => { $('#pointsChip').textContent = fmtNum(n); };
   setPoints(me.points_balance);
   const refreshPoints = () => api('/auth/me').then((p) => setPoints(p.points_balance)).catch(() => {});
@@ -101,7 +102,7 @@
       <td><span class="code-inline">${esc(r.code)}</span></td><td>${statusBadge(r.status)}${r.status === 'entregado' ? `<div class="small muted">${fmtDate(r.delivered_at)}</div>` : ''}</td></tr>`,
     'Aún no has canjeado recompensas', 'Visita la tienda cuando tengas puntos disponibles.');
 
-  const typeLabel = { asignacion: 'Puntos recibidos', canje: 'Canje', reembolso: 'Reembolso' };
+  const typeLabel = { asignacion: 'Puntos recibidos', resta: 'Puntos restados', canje: 'Canje', reembolso: 'Reembolso' };
   const renderHistorial = () => pagedTable('Historial de puntos', 'Todos los movimientos de tu saldo.', '/student/points-history',
     '<th>Fecha</th><th>Tipo</th><th>Motivo</th><th>Registró</th><th class="num">Puntos</th>',
     (r) => `<tr><td>${fmtDate(r.created_at)}</td><td>${typeLabel[r.type] || esc(r.type)}</td><td>${esc(r.reason)}</td><td>${esc(r.teacher_name || '—')}</td>

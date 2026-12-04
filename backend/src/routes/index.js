@@ -20,6 +20,7 @@ router.post('/auth/register/student', authLimiter, auth.registerStudent);
 router.post('/auth/register/teacher', authLimiter, auth.registerTeacher);
 router.post('/auth/logout', auth.logout);
 router.get('/auth/me', authenticate, auth.me);
+router.post('/auth/delete-account', authLimiter, authenticate, auth.deleteAccount);
 
 // --- Rankings (cualquier usuario con sesión) ---
 router.get('/rankings/students', authenticate, ranking.students);
@@ -49,6 +50,7 @@ t.put('/groups/:id', teacher.updateGroup);
 t.post('/groups/:id/regenerate-code', teacher.regenerateCode);
 t.delete('/groups/:id/members/:studentId', teacher.removeMember);
 t.post('/groups/:id/points', teacher.assignPoints);
+t.post('/groups/:id/deduct-points', teacher.deductPoints);
 t.get('/points-history', teacher.pointsHistory);
 router.use('/teacher', t);
 
@@ -59,6 +61,7 @@ m.get('/rewards', manage.listRewards);
 m.post('/rewards', upload.single('image'), manage.createReward);
 m.put('/rewards/:id', upload.single('image'), manage.updateReward);
 m.patch('/rewards/:id/active', manage.setRewardActive);
+m.delete('/rewards/:id', manage.deleteReward);
 m.get('/redemptions', manage.listRedemptions);
 m.get('/redemptions/code/:code', manage.redemptionByCode);
 m.patch('/redemptions/:id/deliver', manage.deliver);

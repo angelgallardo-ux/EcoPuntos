@@ -76,5 +76,18 @@ async function markDelivered(id, teacherId) {
 
 const markCancelled = (conn, id) => conn.query(`UPDATE redemptions SET status = 'cancelado' WHERE id = ?`, [id]);
 
-module.exports = { create, codeExists, findByRequest, findFullById, findFullByCode, lockById, listByStudent, search,
+async function lockPendingByReward(conn, rewardId) {
+  const [rows] = await conn.query(`SELECT * FROM redemptions WHERE reward_id = ? AND status = 'pendiente' FOR UPDATE`, [rewardId]);
+  return rows;
+}
+async function lockPendingByStudent(conn, studentId) {
+  const [rows] = await conn.query(`SELECT * FROM redemptions WHERE student_id = ? AND status = 'pendiente' FOR UPDATE`, [studentId]);
+  return rows;
+}
+async function countByReward(conn, rewardId) {
+  const [[{ n }]] = await conn.query('SELECT COUNT(*) AS n FROM redemptions WHERE reward_id = ?', [rewardId]);
+  return n;
+}
+
+module.exports = { lockPendingByReward, lockPendingByStudent, countByReward, create, codeExists, findByRequest, findFullById, findFullByCode, lockById, listByStudent, search,
   markDelivered, markCancelled };

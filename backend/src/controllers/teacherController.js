@@ -37,6 +37,11 @@ exports.assignPoints = asyncHandler(async (req, res) => {
   res.status(201).json({ message: `Se asignaron ${r.amount} puntos.`, ...r });
 });
 
+exports.deductPoints = asyncHandler(async (req, res) => {
+  const r = await pointsService.deduct(req.user.id, req.params.id, req.body);
+  res.status(201).json({ message: `Se restaron ${r.amount} puntos. Saldo actual del alumno: ${r.balance}.`, ...r });
+});
+
 exports.pointsHistory = asyncHandler(async (req, res) => {
   const p = v.pageParams(req.query);
   const { rows, total } = await pointsModel.teacherHistory(req.user.id, p.size, p.offset);

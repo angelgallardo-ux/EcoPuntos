@@ -1,5 +1,6 @@
 const asyncHandler = require('../utils/asyncHandler');
 const authService = require('../services/authService');
+const accountService = require('../services/accountService');
 const userModel = require('../models/userModel');
 const { signToken, setAuthCookie, clearAuthCookie } = require('../middleware/auth');
 
@@ -26,4 +27,10 @@ exports.logout = (req, res) => {
 
 exports.me = asyncHandler(async (req, res) => {
   res.json(await userModel.getProfile(req.user.id));
+});
+
+exports.deleteAccount = asyncHandler(async (req, res) => {
+  await accountService.deleteAccount(req.user, req.body.password);
+  clearAuthCookie(res);
+  res.json({ message: 'Tu cuenta fue eliminada.' });
 });

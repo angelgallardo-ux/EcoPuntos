@@ -1,18 +1,20 @@
 const { pool } = require('../config/db');
 
 function listWhere({ search, onlyActive }) {
-  const conds = []; const params = [];
-  if (onlyActive) conds.push('is_active = 1');
-  if (search) { conds.push('(name LIKE ? OR description LIKE ?)'); params.push(`%${search}%`, `%${search}%`); }
-  return { where: conds.length ? `WHERE ${conds.join(' AND ')}` : '', params };
+  const conds = ['r.is_deleted = 0']; const params = [];   // las recompensas eliminadas nunca se listan
+  if (onlyActive) conds.push('r.is_active = 1');
+  if (search) { conds.push('(r.name LIKE ? OR r.description LIKE ?)'); params.push(`%${search}%`, `%${search}%`); }
+  return { where: `WHERE ${conds.join(' AND ')}`, params };
 }
 
 async function list({ search, onlyActive, limit, offset }) {
   const { where, params } = listWhere({ search, onlyActive });
-  const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM rewards ${where}`, params);
+  const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM rewards r ${where}`, params);
   const [rows] = await pool.query(
-    `SELECT id, name, description, image_url, cost_points, stock, is_active, created_at
-       FROM rewards ${where} ORDER BY is_active DESC, cost_points ASC, name ASC LIMIT ? OFFSET ?`,
+    `SELECT r.id, r.name, r.description, r.image_url, r.cost_points, r.stock, r.is_active, r.created_by, r.created_at,
+            cu.full_name AS created_by_name
+       FROM rewards r LEFT JOIN users cu ON cu.id = r.created_by
+       ${where} ORDER BY r.is_active DESC, r.cost_points ASC, r.name ASC LIMIT ? OFFSET ?`,
     [...params, limit, offset]);
   return { rows, total };
 }
@@ -23,14 +25,14 @@ async function getById(id, conn, lock = false) {
 }
 
 async function nameTaken(name, exceptId) {
-  const [rows] = await pool.query('SELECT 1 FROM rewards WHERE name = ? AND id <> ? LIMIT 1', [name, exceptId || 0]);
+  const [rows] = await pool.query('SELECT 1 FROM rewards WHERE name = ? AND id <> ? AND is_deleted = 0 LIMIT 1', [name, exceptId || 0]);
   return rows.length > 0;
 }
 
-async function create({ name, description, imageUrl, costPoints, stock, isActive }) {
+async function create({ name, description, imageUrl, costPoints, stock, isActive, createdBy }) {
   const [r] = await pool.query(
-    'INSERT INTO rewards (name, description, image_url, cost_points, stock, is_active) VALUES (?, ?, ?, ?, ?, ?)',
-    [name, description, imageUrl, costPoints, stock, isActive ? 1 : 0]);
+    'INSERT INTO rewards (name, description, image_url, cost_points, stock, is_active, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [name, description, imageUrl, costPoints, stock, isActive ? 1 : 0, createdBy]);
   return r.insertId;
 }
 
@@ -48,4 +50,8 @@ async function takeOne(conn, id) {
 }
 const putBackOne = (conn, id) => conn.query('UPDATE rewards SET stock = stock + 1 WHERE id = ?', [id]);
 
-module.exports = { list, getById, nameTaken, create, update, setActive, takeOne, putBackOne };
+const hardDelete = (conn, id) => conn.query('DELETE FROM rewards WHERE id = ?', [id]);
+/** Borrado lógico: conserva la fila para que los historiales de canjes sigan mostrando la recompensa. */
+const softDelete = (conn, id) => conn.query('UPDATE rewards SET is_deleted = 1, is_active = 0, stock = 0 WHERE id = ?', [id]);
+
+module.exports = { hardDelete, softDelete, list, getById, nameTaken, create, update, setActive, takeOne, putBackOne };

@@ -73,6 +73,21 @@ async function deliver(teacherId, redemptionId) {
   return current;
 }
 
+/**
+ * Cancela UN canje pendiente dentro de una transacción ya abierta: devuelve puntos y existencia
+ * y deja constancia en el historial (movimiento "reembolso"). Lo reutilizan la cancelación manual,
+ * la eliminación de recompensas y la eliminación de cuentas.
+ */
+async function cancelInTx(conn, r, reason) {
+  await redemptionModel.markCancelled(conn, r.id);
+  // El reembolso devuelve puntos disponibles, pero no cambia los puntos acumulados (ranking).
+  await conn.query('UPDATE students SET points_balance = points_balance + ? WHERE user_id = ?', [r.points_spent, r.student_id]);
+  await rewardModel.putBackOne(conn, r.reward_id);
+  await pointsModel.insert(conn, {
+    studentId: r.student_id, type: 'reembolso', amount: r.points_spent,
+    reason: reason || `Canje cancelado (${r.code})`, redemptionId: r.id });
+}
+
 /** Cancela un canje pendiente y devuelve puntos y existencia. */
 async function cancel(redemptionId) {
   const id = v.int(redemptionId, 'El canje', 1, 2147483647);
@@ -80,15 +95,9 @@ async function cancel(redemptionId) {
     const r = await redemptionModel.lockById(id, conn);
     if (!r) throw new HttpError(404, 'No se encontró ese canje.');
     if (r.status !== 'pendiente') throw new HttpError(409, `Este canje ya está ${r.status} y no puede cancelarse.`);
-    await redemptionModel.markCancelled(conn, id);
-    // El reembolso devuelve puntos disponibles, pero no cambia los puntos acumulados (ranking).
-    await conn.query('UPDATE students SET points_balance = points_balance + ? WHERE user_id = ?', [r.points_spent, r.student_id]);
-    await rewardModel.putBackOne(conn, r.reward_id);
-    await pointsModel.insert(conn, {
-      studentId: r.student_id, type: 'reembolso', amount: r.points_spent,
-      reason: `Canje cancelado (${r.code})`, redemptionId: id });
+    await cancelInTx(conn, r);
     return redemptionModel.findFullById(id, conn);
   });
 }
 
-module.exports = { redeem, findByCode, deliver, cancel };
+module.exports = { redeem, findByCode, deliver, cancel, cancelInTx };

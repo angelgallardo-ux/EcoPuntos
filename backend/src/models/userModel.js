@@ -12,6 +12,11 @@ async function findAuthById(id) {
   return rows[0] || null;
 }
 
+async function findHashById(id, conn) {
+  const [rows] = await (conn || pool).query('SELECT id, role, password_hash, is_active FROM users WHERE id = ?', [id]);
+  return rows[0] || null;
+}
+
 async function emailExists(email, conn) {
   const [rows] = await run(conn).query('SELECT 1 FROM users WHERE email = ? LIMIT 1', [email]);
   return rows.length > 0;
@@ -60,5 +65,5 @@ async function teacherStats(teacherId) {
            points_given: Number(p.points_given), pending_redemptions: r.pending };
 }
 
-module.exports = { findByEmail, findAuthById, emailExists, controlNumberExists, createUser,
+module.exports = { findHashById, findByEmail, findAuthById, emailExists, controlNumberExists, createUser,
   createStudent, createTeacher, getProfile, teacherStats };

@@ -4,6 +4,7 @@
   const view = $('#view');
   $('#userName').textContent = me.full_name;
   $('#logoutBtn').addEventListener('click', logout);
+  $('#deleteAccountBtn').addEventListener('click', () => startDeleteAccount('maestro'));
   const preselect = { groupId: null, studentId: null };
 
   const routes = { resumen: renderResumen, grupos: renderGrupos, puntos: renderPuntos, recompensas: renderRecompensas, canjes: renderCanjes, rankings: renderRankings };
@@ -13,8 +14,6 @@
     view.innerHTML = loadingHtml;
     routes[key]().catch((e) => { view.innerHTML = errorHtml(e); });
   }
-  window.addEventListener('hashchange', route);
-  route();
 
   const title = (t, sub = '', action = '') => `<div class="page-title"><div><h1 style="font-size:1.8rem;margin:0">${t}</h1>${sub ? `<span class="muted">${sub}</span>` : ''}</div>${action}</div>`;
   const reload = () => route();
@@ -107,26 +106,45 @@
     load();
   }
 
-  /* ---------- Asignar puntos ---------- */
+  /* ---------- Asignar / restar puntos ---------- */
   async function renderPuntos() {
     const { items: groups } = await api('/teacher/groups');
-    if (!groups.length) { view.innerHTML = `${title('Asignar puntos')}${emptyState('Primero crea un grupo', 'Solo puedes asignar puntos a alumnos de tus propios grupos.')}<div class="center"><a class="btn btn-primary" href="#grupos">Ir a Mis grupos</a></div>`; return; }
+    if (!groups.length) { view.innerHTML = `${title('Asignar y restar puntos')}${emptyState('Primero crea un grupo', 'Solo puedes modificar puntos de alumnos de tus propios grupos.')}<div class="center"><a class="btn btn-primary" href="#grupos">Ir a Mis grupos</a></div>`; return; }
     const startGroup = groups.find((g) => g.id === preselect.groupId) ? preselect.groupId : groups[0].id;
-    view.innerHTML = `${title('Asignar puntos', 'Los puntos se suman al alumno, no al grupo.')}
-      <section class="card" style="max-width:640px"><form id="pForm" novalidate>
+    let mode = 'asignar';
+    const MODES = {
+      asignar: { sub: 'Los puntos se suman al alumno, no al grupo.', banner: 'Vas a <strong>sumar</strong> puntos al saldo del alumno.', amount: '3. Puntos a asignar', reason: '4. Motivo o actividad', ph: 'Ej. Limpieza del jardín', btn: '5. Confirmar y asignar', bannerClass: 'alert info' },
+      restar: { sub: 'Los puntos se restan del saldo del alumno y quedan registrados en el historial.', banner: 'Vas a <strong>restar</strong> puntos. No puedes quitar más de los que el alumno tiene disponibles.', amount: '3. Puntos a restar', reason: '4. Motivo de la reducción', ph: 'Ej. Daño al material del laboratorio', btn: '5. Confirmar y restar', bannerClass: 'alert' },
+    };
+    view.innerHTML = `${title('Asignar y restar puntos', `<span id="modeSub"></span>`)}
+      <div class="tabs" role="tablist" aria-label="Tipo de operación"><button class="active" data-mode="asignar" role="tab">Asignar puntos</button><button data-mode="restar" role="tab">Restar puntos</button></div>
+      <section class="card mode-pos" id="pCard" style="max-width:640px"><div id="modeBanner"></div><form id="pForm" novalidate>
         <div class="field"><label for="p-group">1. Grupo</label><select class="input" id="p-group">${groups.map((g) => `<option value="${g.id}" ${g.id === startGroup ? 'selected' : ''}>${esc(g.name)} (${g.members_count})</option>`).join('')}</select></div>
-        <div class="field"><label for="p-search">2. Alumno</label><input class="input" id="p-search" type="search" placeholder="Buscar por nombre o número de control…"><div class="pick" id="pick" style="margin-top:.4rem"></div></div>
-        <div class="form-grid"><div class="field"><label for="p-amount">3. Puntos</label><input class="input" id="p-amount" type="number" min="1" step="1" inputmode="numeric" required></div>
-        <div class="field"><label for="p-reason">4. Motivo o actividad</label><input class="input" id="p-reason" maxlength="255" placeholder="Ej. Limpieza del jardín" required></div></div>
+        <div class="field"><label for="p-search">2. Alumno</label><input class="input" id="p-search" type="search" placeholder="Buscar por nombre o número de control…"><div class="pick" id="pick" style="margin-top:.4rem"></div><span class="hint">El número a la derecha son los puntos disponibles del alumno.</span></div>
+        <div class="form-grid"><div class="field"><label for="p-amount" id="lblAmount"></label><input class="input" id="p-amount" type="number" min="1" step="1" inputmode="numeric" required></div>
+        <div class="field"><label for="p-reason" id="lblReason"></label><input class="input" id="p-reason" maxlength="255" required></div></div>
         <div class="alert" id="pErr" hidden></div>
-        <button class="btn btn-primary" type="submit">5. Confirmar y asignar</button></form></section>
-      <h2 class="mt">Mis asignaciones recientes</h2><div id="hist">${loadingHtml}</div><div class="pager" id="histPager"></div>`;
+        <button class="btn btn-primary" type="submit" id="pBtn"></button></form></section>
+      <h2 class="mt">Mis movimientos recientes</h2><div id="hist">${loadingHtml}</div><div class="pager" id="histPager"></div>`;
 
     const pick = $('#pick'); let selected = preselect.studentId; preselect.groupId = null; preselect.studentId = null;
+    const balances = {};
+    function applyMode() {
+      const M = MODES[mode];
+      $('#modeSub').textContent = M.sub;
+      $('#modeBanner').innerHTML = `<div class="${M.bannerClass}">${M.banner}</div>`;
+      $('#lblAmount').textContent = M.amount; $('#lblReason').textContent = M.reason;
+      $('#p-reason').placeholder = M.ph;
+      const btn = $('#pBtn'); btn.textContent = M.btn; btn.className = `btn ${mode === 'restar' ? 'btn-danger' : 'btn-primary'}`;
+      $('#pCard').className = `card ${mode === 'restar' ? 'mode-neg' : 'mode-pos'}`;
+      $$('[data-mode]').forEach((b) => { const on = b.dataset.mode === mode; b.classList.toggle('active', on); b.classList.toggle('neg', on && mode === 'restar'); });
+      $('#pErr').hidden = true;
+    }
     async function loadMembers() {
       pick.innerHTML = '<div class="loading">Cargando…</div>';
       try {
         const { members } = await api(`/teacher/groups/${$('#p-group').value}?${qs({ search: $('#p-search').value.trim(), size: 100 })}`);
+        members.items.forEach((s) => { balances[s.id] = s.points_balance; });
         pick.innerHTML = members.items.length ? members.items.map((s) => `<label><input type="radio" name="student" value="${s.id}" ${s.id === selected ? 'checked' : ''}>
           <span class="grow">${esc(s.full_name)}<span class="small muted"> · ${esc(s.control_number)}</span></span><span class="pts">${fmtNum(s.points_balance)}</span></label>`).join('')
           : emptyState('Sin alumnos', 'Este grupo no tiene alumnos que coincidan.');
@@ -136,12 +154,13 @@
     async function loadHistory(page = 1) {
       try {
         const data = await api(`/teacher/points-history?page=${page}`);
-        $('#hist').innerHTML = data.items.length ? `<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Alumno</th><th>Grupo</th><th>Motivo</th><th class="num">Puntos</th></tr></thead><tbody>
-          ${data.items.map((r) => `<tr><td>${fmtDate(r.created_at)}</td><td>${esc(r.student_name)}</td><td>${esc(r.group_name || '—')}</td><td>${esc(r.reason)}</td><td class="num"><span class="pts">+${fmtNum(r.amount)}</span></td></tr>`).join('')}</tbody></table></div>`
-          : emptyState('Aún no has asignado puntos', 'Tus asignaciones aparecerán aquí.');
+        $('#hist').innerHTML = data.items.length ? `<div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Alumno</th><th>Grupo</th><th>Tipo</th><th>Motivo</th><th class="num">Puntos</th></tr></thead><tbody>
+          ${data.items.map((r) => `<tr><td>${fmtDate(r.created_at)}</td><td>${esc(r.student_name)}</td><td>${esc(r.group_name || '—')}</td><td>${r.type === 'resta' ? '<span class="badge b-cancelado">Resta</span>' : '<span class="badge b-entregado">Asignación</span>'}</td><td>${esc(r.reason)}</td><td class="num"><span class="pts ${r.amount < 0 ? 'neg' : ''}">${r.amount > 0 ? '+' : ''}${fmtNum(r.amount)}</span></td></tr>`).join('')}</tbody></table></div>`
+          : emptyState('Aún no has movido puntos', 'Tus asignaciones y restas aparecerán aquí.');
         pager($('#histPager'), data, loadHistory);
       } catch (e) { $('#hist').innerHTML = errorHtml(e); }
     }
+    $$('[data-mode]').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; applyMode(); }));
     $('#p-group').addEventListener('change', () => { selected = null; loadMembers(); });
     $('#p-search').addEventListener('input', debounce(loadMembers));
     $('#pForm').addEventListener('submit', async (e) => {
@@ -149,17 +168,22 @@
       const err = $('#pErr'); err.hidden = true;
       const amount = Number($('#p-amount').value); const reason = $('#p-reason').value.trim();
       const fail = (t) => { err.textContent = t; err.hidden = false; };
-      if (!selected) return fail('Selecciona al alumno que recibirá los puntos.');
+      const verb = mode === 'restar' ? 'restar' : 'asignar';
+      if (!selected) return fail(`Selecciona al alumno al que vas a ${verb} puntos.`);
       if (!Number.isInteger(amount) || amount < 1) return fail('Escribe una cantidad entera mayor que cero.');
-      if (reason.length < 3) return fail('Escribe el motivo o la actividad realizada.');
+      if (reason.length < 3) return fail(mode === 'restar' ? 'Escribe el motivo de la reducción.' : 'Escribe el motivo o la actividad realizada.');
+      if (mode === 'restar' && balances[selected] !== undefined && amount > balances[selected]) return fail(`El alumno solo tiene ${fmtNum(balances[selected])} puntos disponibles.`);
       const name = $('input[name=student]:checked')?.closest('label').querySelector('.grow').firstChild.textContent || 'el alumno';
-      if (!(await confirmDialog(`Se asignarán ${fmtNum(amount)} puntos a ${name} por: ${reason}.`, { title: 'Confirmar asignación', okText: 'Asignar puntos' }))) return;
+      const okMsg = mode === 'restar'
+        ? `Se restarán ${fmtNum(amount)} puntos a ${name} por: ${reason}. Quedará registrado en su historial y no se puede deshacer.`
+        : `Se asignarán ${fmtNum(amount)} puntos a ${name} por: ${reason}.`;
+      if (!(await confirmDialog(okMsg, { title: mode === 'restar' ? 'Confirmar resta de puntos' : 'Confirmar asignación', okText: mode === 'restar' ? 'Restar puntos' : 'Asignar puntos', danger: mode === 'restar' }))) return;
       try {
-        const r = await api(`/teacher/groups/${$('#p-group').value}/points`, { method: 'POST', body: { studentId: selected, amount, reason } });
+        const r = await api(`/teacher/groups/${$('#p-group').value}/${mode === 'restar' ? 'deduct-points' : 'points'}`, { method: 'POST', body: { studentId: selected, amount, reason } });
         toast(r.message); $('#p-amount').value = ''; $('#p-reason').value = ''; loadMembers(); loadHistory();
-      } catch (er) { fail(er.message); }
+      } catch (er) { fail(er.message); loadMembers(); }
     });
-    loadMembers(); loadHistory();
+    applyMode(); loadMembers(); loadHistory();
   }
 
   /* ---------- Recompensas ---------- */
@@ -172,13 +196,18 @@
       try {
         const data = await api(`/manage/rewards?${qs({ page: st.page, search: st.search })}`);
         $('#rBody').innerHTML = data.items.length ? `<div class="table-wrap"><table><thead><tr><th></th><th>Recompensa</th><th class="num">Costo</th><th class="num">Existencias</th><th>Estado</th><th></th></tr></thead><tbody>
-          ${data.items.map((r) => `<tr><td><img class="thumb" src="${imgOf(r.image_url)}" alt=""></td><td><strong>${esc(r.name)}</strong><div class="small muted">${esc(r.description)}</div></td>
+          ${data.items.map((r) => `<tr><td><img class="thumb" src="${imgOf(r.image_url)}" alt=""></td><td><strong>${esc(r.name)}</strong><div class="small muted">${esc(r.description)}</div>${r.created_by_name ? `<div class="small muted">Creada por ${esc(r.created_by_name)}</div>` : ''}</td>
           <td class="num"><span class="pts">${fmtNum(r.cost_points)}</span></td><td class="num">${fmtNum(r.stock)}</td>
           <td><span class="badge ${r.is_active ? 'b-on' : 'b-off'}">${r.is_active ? 'Activa' : 'Inactiva'}</span></td>
-          <td><div class="row" style="flex-wrap:nowrap"><button class="btn btn-sm btn-outline" data-edit="${r.id}">Editar</button><button class="btn btn-sm btn-ghost" data-toggle="${r.id}" data-active="${r.is_active}">${r.is_active ? 'Desactivar' : 'Activar'}</button></div></td></tr>`).join('')}</tbody></table></div>`
+          <td><div class="row" style="gap:.4rem"><button class="btn btn-sm btn-outline" data-edit="${r.id}">Editar</button><button class="btn btn-sm btn-ghost" data-toggle="${r.id}" data-active="${r.is_active}">${r.is_active ? 'Desactivar' : 'Activar'}</button>${r.can_delete ? `<button class="btn btn-sm btn-danger" data-del="${r.id}" data-name="${esc(r.name)}">Eliminar recompensa</button>` : ''}</div></td></tr>`).join('')}</tbody></table></div>`
           : emptyState('No hay recompensas', st.search ? 'Prueba con otra búsqueda.' : 'Registra la primera recompensa.');
         pager($('#rPager'), data, (p) => { st.page = p; load(); });
         $$('[data-edit]').forEach((b) => b.addEventListener('click', () => rewardForm(data.items.find((r) => r.id === Number(b.dataset.edit)), load)));
+        $$('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+          if (!(await confirmDialog(`Vas a eliminar la recompensa "${b.dataset.name}". Dejará de mostrarse en la tienda. Si hay canjes pendientes se cancelarán y se devolverán los puntos a los alumnos. Los historiales de canjes se conservan.`, { title: 'Eliminar recompensa', okText: 'Eliminar recompensa', danger: true }))) return;
+          try { const r = await api(`/manage/rewards/${b.dataset.del}`, { method: 'DELETE' }); toast(r.message); } catch (e) { toastError(e); }
+          load();
+        }));
         $$('[data-toggle]').forEach((b) => b.addEventListener('click', async () => {
           const next = b.dataset.active !== '1' && b.dataset.active !== 'true';
           try { await api(`/manage/rewards/${b.dataset.toggle}/active`, { method: 'PATCH', body: { isActive: next } }); toast(next ? 'Recompensa activada.' : 'Recompensa desactivada.'); load(); } catch (e) { toastError(e); }
@@ -278,4 +307,8 @@
     view.innerHTML = `${title('Rankings', 'Alumnos y grupos de toda la escuela.')}<div id="rk"></div>`;
     mountRankings($('#rk'), me.id);
   }
+
+  // Se inicia al final para que todas las constantes (title, reload...) ya estén definidas.
+  window.addEventListener('hashchange', route);
+  route();
 })();

@@ -36,7 +36,7 @@ async function groups({ search, limit, offset }) {
 }
 
 async function schoolGroups() {
-  const [rows] = await pool.query('SELECT DISTINCT school_group FROM students ORDER BY school_group');
+  const [rows] = await pool.query('SELECT DISTINCT s.school_group FROM students s JOIN users u ON u.id = s.user_id WHERE u.is_active = 1 ORDER BY s.school_group');
   return rows.map((r) => r.school_group);
 }
 

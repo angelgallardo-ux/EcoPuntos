@@ -7,7 +7,7 @@ Stack: **HTML/CSS/JS vanilla** + **Node.js/Express** + **MySQL** (compatible con
 
 Requisitos: Node.js 18+ y MySQL/MariaDB (por ejemplo XAMPP).
 
-1. **Base de datos.** En phpMyAdmin → pestaña *Importar* → elige `database/ecopuntos.sql`. Crea la BD `ecopuntos`,
+1. **Base de datos.** En phpMyAdmin → pestaña *Importar* → elige `database/ecopuntos.sql` y, justo después, `database/actualizacion_ecopuntos.sql`. Crea la BD `ecopuntos`,
    todas las tablas y datos iniciales (5 recompensas de ejemplo y 2 ajustes). Es seguro volver a importarlo: no borra datos.
 2. **Variables de entorno.** Copia `.env.example` a `.env` y completa:
    - `DB_USER` / `DB_PASSWORD` (en XAMPP: `root` y vacío).
@@ -78,3 +78,13 @@ códigos y el flujo completo de canje (saldo, existencias, doble envío, reembol
 real ni abrir el sitio en un navegador** en el entorno donde se generó, así que el primer arranque en tu equipo es la
 prueba definitiva. Si algo falla, el mensaje de la consola indica la causa (variables de `.env` faltantes o conexión a MySQL).
 Los rankings usan funciones de ventana: requieren MySQL 8+ o MariaDB 10.2+ (XAMPP reciente cumple).
+
+## Actualización: restar puntos, eliminar recompensas y eliminar cuenta
+
+- **Restar puntos** (maestro → *Asignar / restar*): se descuenta del saldo y de los puntos acumulados del alumno (por eso el ranking baja)
+  y queda como un movimiento independiente de tipo `resta` con monto negativo. No puede superar los puntos disponibles.
+- **Eliminar recompensa**: solo el maestro que la creó (las recompensas sin dueño las puede eliminar cualquier maestro). Se cancelan los canjes
+  pendientes con reembolso de puntos. Sin canjes asociados se borra la fila; con canjes se marca como eliminada para conservar los historiales.
+- **Eliminar cuenta** (alumno y maestro, con contraseña): el alumno se anonimiza (historial conservado, sin datos personales, fuera de grupos y rankings);
+  el maestro se elimina junto con sus grupos. Todo en una transacción.
+- Si ya tenías la base instalada, basta importar `database/actualizacion_ecopuntos.sql` (no borra datos y se puede repetir sin problema).

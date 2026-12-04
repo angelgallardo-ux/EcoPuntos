@@ -20,7 +20,8 @@ exports.dashboard = asyncHandler(async (req, res) => {
 exports.rewards = asyncHandler(async (req, res) => {
   const p = v.pageParams(req.query, 9, 24);
   const { rows, total } = await rewardModel.list({ search: v.searchParam(req.query.search), onlyActive: true, limit: p.size, offset: p.offset });
-  res.json(v.paged(rows, total, p));
+  const items = rows.map(({ created_by, created_by_name, ...r }) => r);
+  res.json(v.paged(items, total, p));
 });
 
 exports.redeem = asyncHandler(async (req, res) => {

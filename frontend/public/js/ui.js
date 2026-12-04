@@ -103,3 +103,43 @@ async function requireRole(role) {
   if (me.role !== role) { location.href = me.role === 'alumno' ? '/alumno' : '/maestro'; return new Promise(() => {}); }
   return me;
 }
+
+/** Eliminar cuenta (alumno y maestro): confirmación con advertencia + contraseña actual, validada en el servidor. */
+async function startDeleteAccount(role) {
+  let warn;
+  if (role === 'alumno') {
+    warn = 'Se borrarán tus datos personales (nombre, correo y número de control) y saldrás de tu grupo. Tus canjes pendientes se cancelarán. Tu historial de puntos y canjes se conserva, pero de forma anónima.';
+  } else {
+    warn = 'Se borrarán tus datos personales y tu acceso.';
+    try {
+      const d = await api('/teacher/dashboard');
+      warn += d.stats.groups_count
+        ? ` Tus ${d.stats.groups_count} grupo(s) se eliminarán junto con tu cuenta: sus ${d.stats.students_count} alumno(s) quedarán sin grupo, pero conservarán sus puntos.`
+        : ' No tienes grupos que eliminar.';
+    } catch (e) { warn += ' Tus grupos también se eliminarán; sus alumnos conservarán sus puntos.'; }
+    warn += ' Las recompensas que creaste seguirán en la tienda y cualquier maestro podrá administrarlas.';
+  }
+  const m = modal(`<h2 style="color:var(--danger)">Eliminar cuenta</h2>
+    <div class="alert"><strong>Esta acción es permanente y no se puede deshacer.</strong></div>
+    <p>${esc(warn)}</p>
+    <form id="delForm" novalidate>
+      <div class="field"><label for="delPass">Escribe tu contraseña actual para confirmar</label>
+      <input class="input" id="delPass" type="password" autocomplete="current-password" required></div>
+      <div class="alert" id="delErr" hidden></div>
+      <div class="actions"><button type="button" class="btn btn-ghost" data-no>Cancelar</button>
+      <button class="btn btn-danger" type="submit">Eliminar mi cuenta</button></div>
+    </form>`);
+  m.el.querySelector('[data-no]').onclick = m.close;
+  m.el.querySelector('#delForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = m.el.querySelector('#delErr'); const btn = e.target.querySelector('button[type=submit]');
+    err.hidden = true;
+    const password = m.el.querySelector('#delPass').value;
+    if (!password) { err.textContent = 'Escribe tu contraseña para continuar.'; err.hidden = false; return; }
+    btn.disabled = true;
+    try {
+      await api('/auth/delete-account', { method: 'POST', body: { password }, noRedirect: true });
+      location.href = '/';
+    } catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; }
+  });
+}
