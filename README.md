@@ -88,3 +88,9 @@ Los rankings usan funciones de ventana: requieren MySQL 8+ o MariaDB 10.2+ (XAMP
 - **Eliminar cuenta** (alumno y maestro, con contraseña): el alumno se anonimiza (historial conservado, sin datos personales, fuera de grupos y rankings);
   el maestro se elimina junto con sus grupos. Todo en una transacción.
 - Si ya tenías la base instalada, basta importar `database/actualizacion_ecopuntos.sql` (no borra datos y se puede repetir sin problema).
+
+## Despliegue en la nube
+
+Consulta `GUIA_NUBE.md` (Render para la app + base MariaDB en la nube). Resumen: importa `database/ecopuntos_nube.sql`
+en la base, crea un servicio web en Render conectado al repositorio y define las variables `DATABASE_URL`, `JWT_SECRET`,
+`TEACHER_AUTH_CODE`, `NODE_ENV=production` y `COOKIE_SECURE=true`.

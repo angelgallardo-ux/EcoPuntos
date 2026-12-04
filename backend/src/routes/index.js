@@ -1,4 +1,6 @@
 const express = require('express');
+const asyncHandler = require('../utils/asyncHandler');
+const { pool } = require('../config/db');
 const rateLimit = require('express-rate-limit');
 const { authenticate, requireRole } = require('../middleware/auth');
 const { upload } = require('../middleware/upload');
@@ -9,6 +11,9 @@ const manage = require('../controllers/manageController');
 const ranking = require('../controllers/rankingController');
 
 const router = express.Router();
+
+// Comprobación de salud (también mantiene despierta la base si se consulta de forma periódica).
+router.get('/health', asyncHandler(async (req, res) => { await pool.query('SELECT 1'); res.json({ ok: true }); }));
 
 // --- Autenticación (público) ---
 const authLimiter = rateLimit({

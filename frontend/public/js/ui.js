@@ -1,4 +1,10 @@
 /* Utilidades compartidas: API, notificaciones, modales, paginación. */
+// Si una imagen de recompensa ya no existe (el hosting gratuito borra los archivos subidos al reiniciar), se muestra la imagen por defecto.
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (img && img.tagName === 'IMG' && !img.dataset.fallback) { img.dataset.fallback = '1'; img.src = '/img/rewards/default.svg'; }
+}, true);
+
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const EMAIL_DOMAIN = '@cbta197.net';

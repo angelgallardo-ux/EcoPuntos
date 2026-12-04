@@ -12,6 +12,8 @@ const app = express();
 const FRONTEND = path.join(__dirname, '../../frontend');
 
 app.disable('x-powered-by');
+// En la nube hay un proxy delante de la app: sin esto todos los usuarios compartirían la misma IP en el limitador de intentos.
+if (env.isProd) app.set('trust proxy', 1);
 app.use(helmet({
   contentSecurityPolicy: { useDefaults: true, directives: { 'upgrade-insecure-requests': null } },
   hsts: env.isProd && env.cookieSecure,
